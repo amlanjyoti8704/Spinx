@@ -1,0 +1,243 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  LoaderCircle,
+  Send,
+  Sparkles,
+  Users,
+} from "lucide-react";
+
+import { api } from "@/lib/api";
+import { useAuthStore } from "@/store/auth-store";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+type MatchUser = {
+  _id: string;
+  name: string;
+  email: string;
+  avatar: string;
+};
+
+type MatchProfile = {
+  _id: string;
+  userId: MatchUser;
+  headline: string;
+  bio: string;
+  skills: string[];
+};
+
+type Match = {
+  profile: MatchProfile;
+  score: number;
+  commonSkills: string[];
+};
+
+type ApiResponse<T> = {
+  success: boolean;
+  data: T;
+};
+
+function getErrorMessage(error: unknown) {
+  if (typeof error === "object" && error && "response" in error) {
+    const response = error.response as {
+      data?: { message?: string };
+    };
+
+    return response.data?.message ?? "Something went wrong. Please try again.";
+  }
+
+  return "Something went wrong. Please try again.";
+}
+
+export function MatchesShell() {
+  const router = useRouter();
+
+  const user = useAuthStore((state) => state.user);
+  const initialized = useAuthStore((state) => state.initialized);
+
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [sendingTo, setSendingTo] = useState<string | null>(null);
+  const [sentRequests, setSentRequests] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialized) return;
+
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+
+    async function loadMatches() {
+      try {
+        const response = await api.get<ApiResponse<Match[]>>("/matches");
+        setMatches(response.data.data);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError));
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void loadMatches();
+  }, [initialized, router, user]);
+
+  async function handleSendRequest(receiverId: string) {
+    setError(null);
+    setSendingTo(receiverId);
+
+    try {
+      await api.post(`/requests/${receiverId}`);
+
+      setSentRequests((current) => [...current, receiverId]);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setSendingTo(null);
+    }
+  }
+
+  if (!initialized || !user || isLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-200">
+        <LoaderCircle className="size-6 animate-spin" />
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <header className="flex flex-col gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <button
+              className="mb-4 flex items-center gap-2 text-sm text-sky-300 hover:text-sky-100"
+              type="button"
+              onClick={() => router.push("/dashboard")}
+            >
+              <ArrowLeft className="size-4" />
+              Back to dashboard
+            </button>
+
+            <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
+              SPINX
+            </p>
+
+            <h1 className="mt-2 text-3xl font-semibold">
+              Developer matches
+            </h1>
+
+            <p className="mt-1 text-slate-400">
+              People whose technical experience overlaps with yours.
+            </p>
+          </div>
+
+          <Users className="size-10 text-sky-300" />
+        </header>
+
+        {error ? (
+          <p className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">
+            {error}
+          </p>
+        ) : null}
+
+        {matches.length === 0 ? (
+          <Card className="border border-white/10 bg-white/5 text-slate-100">
+            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+              <Sparkles className="size-8 text-sky-300" />
+
+              <h2 className="text-lg font-semibold">No matches yet</h2>
+
+              <p className="max-w-md text-sm text-slate-400">
+                Upload your resume first. Matches appear when other developers
+                share skills with you.
+              </p>
+
+              <Button type="button" onClick={() => router.push("/dashboard")}>
+                Complete profile
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <section className="grid gap-5 md:grid-cols-2">
+            {matches.map((match) => {
+              const developer = match.profile.userId;
+              const requestSent = sentRequests.includes(developer._id);
+              const isSending = sendingTo === developer._id;
+
+              return (
+                <Card
+                  key={match.profile._id}
+                  className="border border-white/10 bg-white/5 text-slate-100"
+                >
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <CardTitle>{developer.name}</CardTitle>
+
+                        <CardDescription>
+                          {match.profile.headline || developer.email}
+                        </CardDescription>
+                      </div>
+
+                      <div className="rounded-full bg-sky-300/15 px-3 py-1 text-sm font-semibold text-sky-200">
+                        {match.score}% match
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="space-y-5">
+                    {match.profile.bio ? (
+                      <p className="text-sm leading-6 text-slate-300">
+                        {match.profile.bio}
+                      </p>
+                    ) : null}
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                        Shared skills
+                      </p>
+
+                      <div className="flex flex-wrap gap-2">
+                        {match.commonSkills.map((skill) => (
+                          <Badge key={skill}>{skill}</Badge>
+                        ))}
+                      </div>
+                    </div>
+
+                    <Button
+                      className="w-full"
+                      disabled={isSending || requestSent}
+                      type="button"
+                      onClick={() => void handleSendRequest(developer._id)}
+                    >
+                      {isSending ? (
+                        <LoaderCircle className="size-4 animate-spin" />
+                      ) : (
+                        <Send className="size-4" />
+                      )}
+
+                      {requestSent ? "Request sent" : "Connect"}
+                    </Button>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

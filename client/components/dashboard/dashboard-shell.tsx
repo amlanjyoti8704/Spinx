@@ -1,182 +1,317 @@
 "use client";
 
-import Link from "next/link";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import type { LucideIcon } from "lucide-react";
-import { LoaderCircle, LogOut, MessageSquareMore, Radar, Upload, Users } from "lucide-react";
+import { FileText, LoaderCircle, LogOut, Upload } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+
+type Profile = {
+  _id: string;
+  headline: string;
+  bio: string;
+  resumeUrl: string;
+  skills: string[];
+};
+
+type ApiResponse<T> = {
+  success: boolean;
+  data: T;
+};
+
+function getErrorMessage(error: unknown) {
+  if (typeof error === "object" && error && "response" in error) {
+    const response = error.response as {
+      data?: { message?: string };
+    };
+
+    return response.data?.message ?? "Something went wrong. Please try again.";
+  }
+
+  return "Something went wrong. Please try again.";
+}
 
 export function DashboardShell() {
   const router = useRouter();
-  const initialized = useAuthStore((state) => state.initialized);
-  const status = useAuthStore((state) => state.status);
+
   const user = useAuthStore((state) => state.user);
+  const initialized = useAuthStore((state) => state.initialized);
   const logout = useAuthStore((state) => state.logout);
 
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [headline, setHeadline] = useState("");
+  const [bio, setBio] = useState("");
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
   useEffect(() => {
-    if (initialized && status === "guest") {
+    if (!initialized) return;
+
+    if (!user) {
       router.replace("/login");
+      return;
     }
-  }, [initialized, router, status]);
+
+    async function loadProfile() {
+      try {
+        const response = await api.get<ApiResponse<Profile | null>>(
+          "/profile/me"
+        );
+
+        const nextProfile = response.data.data;
+
+        setProfile(nextProfile);
+        setHeadline(nextProfile?.headline ?? "");
+        setBio(nextProfile?.bio ?? "");
+      } catch (requestError) {
+        setError(getErrorMessage(requestError));
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void loadProfile();
+  }, [initialized, router, user]);
+
+  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setError(null);
+    setMessage(null);
+    setIsSaving(true);
+
+    try {
+      const response = await api.patch<ApiResponse<Profile>>("/profile/me", {
+        headline,
+        bio,
+      });
+
+      setProfile(response.data.data);
+      setMessage("Profile saved.");
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleResumeChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (file.type !== "application/pdf") {
+      setError("Please choose a PDF resume.");
+      event.target.value = "";
+      return;
+    }
+
+    setError(null);
+    setMessage(null);
+    setIsUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("resume", file);
+
+      const response = await api.post<
+        ApiResponse<{ fileName: string; profile: Profile }>
+      >("/resume/upload", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      setProfile(response.data.data.profile);
+      setHeadline(response.data.data.profile.headline ?? "");
+      setBio(response.data.data.profile.bio ?? "");
+      setMessage("Resume uploaded and skills extracted.");
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setIsUploading(false);
+      event.target.value = "";
+    }
+  }
 
   async function handleLogout() {
     await logout();
-    router.push("/login");
+    router.replace("/login");
   }
 
-  if (!initialized || status === "loading") {
+  if (!initialized || !user || isLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#07111f] text-white">
-        <div className="flex items-center gap-3 rounded-full border border-white/10 bg-white/6 px-5 py-3">
-          <LoaderCircle className="size-4 animate-spin text-sky-300" />
-          <span className="text-sm text-slate-200">Loading your SPINX session…</span>
-        </div>
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-200">
+        <LoaderCircle className="size-6 animate-spin" />
       </main>
     );
   }
 
-  if (!user) {
-    return null;
-  }
-
-  const nextSlices: Array<{
-    title: string;
-    subtitle: string;
-    icon: LucideIcon;
-  }> = [
-    { title: "Resume upload", subtitle: "Next slice", icon: Upload },
-    { title: "Matching engine", subtitle: "After profile data", icon: Radar },
-    { title: "Requests", subtitle: "Connection workflow", icon: Users },
-    { title: "Chat", subtitle: "Real-time layer", icon: MessageSquareMore },
-  ];
-
   return (
-    <main className="min-h-screen bg-[#07111f] text-white">
-      <div
-        className="absolute inset-0 -z-10"
-        style={{
-          background:
-            "radial-gradient(circle at top left, rgba(59,130,246,0.22), transparent 30%), linear-gradient(180deg, #09111d 0%, #07111f 38%, #050913 100%)",
-        }}
-      />
-
-      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
-        <header className="flex items-center justify-between rounded-full border border-white/10 bg-slate-950/55 px-5 py-3 shadow-[0_12px_48px_rgba(5,10,18,0.45)] backdrop-blur-xl">
+    <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <header className="flex flex-col gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-heading text-lg font-semibold tracking-[0.16em]">SPINX</p>
-            <p className="text-xs text-slate-400">Authenticated product slice</p>
+            <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
+              SPINX
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold">
+              Welcome, {user.name}
+            </h1>
+            <p className="mt-1 text-slate-400">
+              Build your profile to unlock better developer matches.
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-300 sm:block">{user.email}</span>
-            <Button
-              className="rounded-full border border-white/12 bg-white/8 px-4 text-white hover:bg-white/12"
-              onClick={() => void handleLogout()}
-              variant="ghost"
-            >
-              <LogOut className="size-4" />
-              Logout
-            </Button>
-          </div>
+          <Button type="button" onClick={() => router.push("/matches")}>
+            Find matches
+          </Button>
+            <Button type="button" onClick={() => router.push("/requests")}>
+            Connection requests
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handleLogout()}
+            className="text-black"
+          >
+            <LogOut className="size-4 text-black" />
+            Log out
+          </Button>
         </header>
 
-        <section className="grid flex-1 gap-6 py-10 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <Card className="border border-white/10 bg-slate-950/72 py-0 backdrop-blur-xl">
-            <CardContent className="space-y-6 px-6 py-6">
-              <div className="space-y-2">
-                <p className="text-sm text-slate-400">Signed in as</p>
-                <h1 className="font-heading text-2xl font-semibold text-white">
-                  {user.name}
-                </h1>
-                <p className="text-sm text-slate-300">{user.email}</p>
-              </div>
+        {error ? (
+          <p className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">
+            {error}
+          </p>
+        ) : null}
 
-              <div className="grid gap-3">
-                {nextSlices.map(({ title, subtitle, icon: Icon }) => (
-                  <div
-                    key={title}
-                    className="rounded-2xl border border-white/8 bg-white/6 px-4 py-4"
-                  >
-                    <div className="mb-3 flex size-10 items-center justify-center rounded-2xl bg-sky-400/12 text-sky-200">
-                      <Icon className="size-4" />
-                    </div>
-                    <p className="font-medium text-white">{title}</p>
-                    <p className="text-sm text-slate-400">{subtitle}</p>
-                  </div>
-                ))}
-              </div>
+        {message ? (
+          <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
+            {message}
+          </p>
+        ) : null}
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="border border-white/10 bg-white/5 text-slate-100">
+            <CardHeader>
+              <CardTitle>Profile</CardTitle>
+              <CardDescription>
+                Tell other developers what you are building.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent>
+              <form className="space-y-4" onSubmit={handleProfileSubmit}>
+                <label className="block space-y-2 text-sm">
+                  <span>Headline</span>
+
+                  <Input
+                    value={headline}
+                    maxLength={120}
+                    onChange={(event) => setHeadline(event.target.value)}
+                    placeholder="Full-stack developer building useful products"
+                  />
+                </label>
+
+                <label className="block space-y-2 text-sm">
+                  <span>Bio</span>
+
+                  <textarea
+                    value={bio}
+                    maxLength={1000}
+                    onChange={(event) => setBio(event.target.value)}
+                    placeholder="Share your experience, interests, and the kind of people you want to meet."
+                    className="min-h-32 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                  />
+                </label>
+
+                <Button type="submit" disabled={isSaving}>
+                  {isSaving ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : null}
+                  Save profile
+                </Button>
+              </form>
             </CardContent>
           </Card>
 
-          <div className="grid gap-6">
-            <Card className="border border-white/10 bg-slate-950/72 py-0 backdrop-blur-xl">
-              <CardContent className="space-y-5 px-6 py-6 sm:px-8 sm:py-8">
-                <div className="space-y-2">
-                  <p className="text-sm uppercase tracking-[0.24em] text-sky-200/80">
-                    Milestone reached
-                  </p>
-                  <h2 className="font-heading text-3xl font-semibold text-white">
-                    Authentication is fully wired.
-                  </h2>
-                  <p className="max-w-2xl text-base leading-7 text-slate-300">
-                    You now have real account creation, login, logout, an authenticated
-                    session, and a protected page. This is the first end-to-end product
-                    slice beyond the landing page.
-                  </p>
-                </div>
+          <div className="space-y-6">
+            <Card className="border border-white/10 bg-white/5 text-slate-100">
+              <CardHeader>
+                <CardTitle>Resume</CardTitle>
+                <CardDescription>
+                  PDF only, up to 5 MB. Skills are extracted automatically.
+                </CardDescription>
+              </CardHeader>
 
-                <div className="grid gap-4 md:grid-cols-3">
-                  {[
-                    ["Cookie auth", "HTTP-only session token"],
-                    ["Protected route", "/dashboard checks current user"],
-                    ["Backend contract", "Ready for resume upload next"],
-                  ].map(([title, description]) => (
-                    <div
-                      key={title}
-                      className="rounded-3xl border border-white/8 bg-white/6 px-5 py-5"
-                    >
-                      <p className="font-medium text-white">{title}</p>
-                      <p className="mt-2 text-sm leading-6 text-slate-300">
-                        {description}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+              <CardContent>
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-sky-300/40 px-4 py-8 text-sm text-sky-100 hover:bg-sky-300/10">
+                  {isUploading ? (
+                    <LoaderCircle className="size-5 animate-spin" />
+                  ) : (
+                    <Upload className="size-5" />
+                  )}
+
+                  {isUploading
+                    ? "Uploading resume..."
+                    : profile?.resumeUrl
+                      ? "Replace resume"
+                      : "Choose a PDF resume"}
+
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    disabled={isUploading}
+                    onChange={handleResumeChange}
+                  />
+                </label>
               </CardContent>
             </Card>
 
-            <Card className="border border-white/10  py-0" style={{background:"linear-gradient(145deg,rgba(14,165,233,0.12),rgba(15,23,42,0.8))"}}>
-              <CardContent className="space-y-4 px-6 py-6 sm:px-8 sm:py-8">
-                <h3 className="font-heading text-2xl font-semibold text-white">
-                  Recommended next build
-                </h3>
-                <p className="max-w-2xl text-sm leading-7 text-slate-200">
-                  Move straight into resume upload and parsing now. The auth slice is in
-                  place, so the next high-value step is letting the signed-in user submit
-                  their resume and generating the first structured profile.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Link
-                    className="inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-slate-950 transition hover:bg-sky-100"
-                    href="/"
-                  >
-                    Review landing page
-                  </Link>
-                  <button
-                    className="inline-flex h-11 items-center justify-center rounded-full border border-white/12 bg-white/8 px-5 text-sm font-medium text-white transition hover:bg-white/12"
-                    type="button"
-                  >
-                    Resume upload next
-                  </button>
-                </div>
+            <Card className="border border-white/10 bg-white/5 text-slate-100">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="size-4" />
+                  Extracted skills
+                </CardTitle>
+
+                <CardDescription>
+                  These skills will be used for developer recommendations.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="flex flex-wrap gap-2">
+                {profile?.skills.length ? (
+                  profile.skills.map((skill) => (
+                    <Badge key={skill}>{skill}</Badge>
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-400">
+                    Upload a resume to see your skills here.
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>
-        </section>
+        </div>
       </div>
     </main>
   );

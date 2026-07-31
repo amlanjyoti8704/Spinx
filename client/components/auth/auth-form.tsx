@@ -33,20 +33,20 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     event.preventDefault();
     clearError();
 
-    if (isSignup) {
-      await signup({
-        name: form.name,
-        email: form.email,
-        password: form.password,
-      });
-    } else {
-      await login({
-        email: form.email,
-        password: form.password,
-      });
-    }
+    const success = isSignup
+      ? await signup({
+          name: form.name,
+          email: form.email,
+          password: form.password,
+        })
+      : await login({
+          email: form.email,
+          password: form.password,
+        });
 
-    router.push("/dashboard");
+    if (success) {
+      router.push("/dashboard");
+    }
   }
 
   return (
@@ -65,7 +65,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         </p>
       </div>
 
-      <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+      <form className="space-y-4" onSubmit={(event) => handleSubmit(event)}>
         {isSignup ? (
           <div className="space-y-2">
             <label className="text-sm text-slate-200" htmlFor="name">

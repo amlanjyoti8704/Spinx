@@ -41,7 +41,10 @@ export async function uploadResume(
 
   return res.json({
     success: true,
-
-    file: req.file.filename,
+    message: "Resume uploaded and skills extracted successfully",
+    data: {
+      fileName: req.file.filename,
+      profile,
+    },
   });
 }

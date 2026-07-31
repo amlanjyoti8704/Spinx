@@ -170,7 +170,7 @@ export function LandingPage() {
       <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 pb-20 sm:px-8 lg:px-10">
         <header className="sticky top-0 z-30 pt-5">
           <div className="flex items-center justify-between rounded-full border border-white/10 bg-slate-950/55 px-5 py-3 shadow-[0_12px_48px_rgba(5,10,18,0.45)] backdrop-blur-xl">
-            <Link href="/" className="flex items-center gap-3">
+            <Link href="/dashboard" className="flex items-center gap-3">
               <div className="flex size-10 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-sm font-semibold text-slate-950 shadow-[0_0_0_1px_rgba(255,255,255,0.08)]">
                 S
               </div>

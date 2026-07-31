@@ -9,19 +9,17 @@ userId:string
 ){
 
 const current=
-await Profile.findOne({
-userId
+    await Profile.findOne({
+        userId
 });
 
-if(!current)
-return [];
+if(!current) return [];
 
-const profiles=
-await Profile.find({
-userId:{
-$ne:userId
-}
-});
+const profiles = await Profile.find({
+  userId: {
+    $ne: userId,
+  },
+}).populate("userId", "name email avatar");
 
 const matches=
 profiles

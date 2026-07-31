@@ -1,120 +1,131 @@
-"use client";
-
 import { create } from "zustand";
+import { api } from "@/lib/api";
 
-import { authService } from "@/services/auth-service";
-import { getApiErrorMessage } from "@/services/api";
-import type { AuthUser, LoginPayload, SignupPayload } from "@/types/auth";
+export type User = {
+  _id: string;
+  name: string;
+  email: string;
+  avatar: string;
+  createdAt: string;
+  updatedAt: string;
+};
 
-type AuthStatus = "idle" | "loading" | "authenticated" | "guest";
+type AuthStatus = "idle" | "loading" | "authenticated" | "unauthenticated";
 
-type AuthState = {
-  user: AuthUser | null;
+type AuthStore = {
+  user: User | null;
   status: AuthStatus;
-  initialized: boolean;
   error: string | null;
-  hydrate: () => Promise<void>;
-  signup: (payload: SignupPayload) => Promise<AuthUser>;
-  login: (payload: LoginPayload) => Promise<AuthUser>;
+  initialized: boolean;
+
+  login: (data: { email: string; password: string }) => Promise<boolean>;
+  signup: (data: {
+    name: string;
+    email: string;
+    password: string;
+  }) => Promise<boolean>;
   logout: () => Promise<void>;
+  hydrate: () => Promise<void>;
   clearError: () => void;
 };
 
-export const useAuthStore = create<AuthState>((set) => ({
+type ApiResponse<T> = {
+  success: boolean;
+  data: T;
+};
+
+function getErrorMessage(error: unknown) {
+  if (typeof error === "object" && error && "response" in error) {
+    const response = error.response as {
+      data?: { message?: string };
+    };
+
+    return response.data?.message ?? "Something went wrong. Please try again.";
+  }
+
+  return "Something went wrong. Please try again.";
+}
+
+export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
   status: "idle",
-  initialized: false,
   error: null,
+  initialized: false,
 
-  async hydrate() {
+  async login(data) {
     set({ status: "loading", error: null });
 
     try {
-      const response = await authService.me();
+      const response = await api.post<ApiResponse<User>>("/auth/login", data);
 
       set({
-        user: response.data.data.user,
+        user: response.data.data,
         status: "authenticated",
-        initialized: true,
-        error: null,
       });
-    } catch {
+
+      return true;
+    } catch (error) {
       set({
         user: null,
-        status: "guest",
-        initialized: true,
-        error: null,
+        status: "unauthenticated",
+        error: getErrorMessage(error),
       });
+
+      return false;
     }
   },
 
-  async signup(payload) {
+  async signup(data) {
     set({ status: "loading", error: null });
 
     try {
-      const response = await authService.signup(payload);
-      const user = response.data.data.user;
+      const response = await api.post<ApiResponse<User>>("/auth/signup", data);
 
       set({
-        user,
+        user: response.data.data,
         status: "authenticated",
-        initialized: true,
-        error: null,
       });
 
-      return user;
+      return true;
     } catch (error) {
-      const message = getApiErrorMessage(error);
-
       set({
         user: null,
-        status: "guest",
-        initialized: true,
-        error: message,
+        status: "unauthenticated",
+        error: getErrorMessage(error),
       });
 
-      throw new Error(message);
-    }
-  },
-
-  async login(payload) {
-    set({ status: "loading", error: null });
-
-    try {
-      const response = await authService.login(payload);
-      const user = response.data.data.user;
-
-      set({
-        user,
-        status: "authenticated",
-        initialized: true,
-        error: null,
-      });
-
-      return user;
-    } catch (error) {
-      const message = getApiErrorMessage(error);
-
-      set({
-        user: null,
-        status: "guest",
-        initialized: true,
-        error: message,
-      });
-
-      throw new Error(message);
+      return false;
     }
   },
 
   async logout() {
-    await authService.logout();
+    try {
+      await api.post("/auth/logout");
+    } finally {
+      set({
+        user: null,
+        status: "unauthenticated",
+        error: null,
+      });
+    }
+  },
 
-    set({
-      user: null,
-      status: "guest",
-      initialized: true,
-      error: null,
-    });
+  async hydrate() {
+    try {
+      const response = await api.get<ApiResponse<User>>("/auth/me");
+
+      set({
+        user: response.data.data,
+        status: "authenticated",
+        initialized: true,
+      });
+    } catch {
+      set({
+        user: null,
+        status: "unauthenticated",
+        initialized: true,
+      });
+    }
   },
 
   clearError() {
