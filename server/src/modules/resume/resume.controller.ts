@@ -1,15 +1,11 @@
 import { Response } from "express";
 import { AuthRequest } from "../auth/auth.middleware.js";
-import path from 'path'
-import { resumeService } from "./resume.service.js";
-import { Profile } from "../../models/profile.model.js";
+import path from "path";
+import { extractText } from "./resume.service.js";
+import { User } from "../../models/user.model.js";
 import { extractSkills } from "../../utils/extractSkills.js";
 
-
-export async function uploadResume(
-  req: AuthRequest,
-  res: Response
-) {
+export async function uploadResume(req: AuthRequest, res: Response) {
   if (!req.file) {
     return res.status(400).json({
       success: false,
@@ -17,34 +13,26 @@ export async function uploadResume(
     });
   }
 
-  const parsedText = await resumeService.extractText(
-    path.resolve(req.file.path)
-  );
+  const parsedText = await extractText(path.resolve(req.file.path));
 
   const skills = extractSkills(parsedText);
 
-  const profile = await Profile.findOneAndUpdate(
+  const user = await User.findByIdAndUpdate(
+    req.userId,
     {
-      userId: req.userId,
-    },
-    {
-      userId: req.userId,
       resumeUrl: req.file.path,
       parsedText,
       skills,
     },
-    {
-      upsert: true,
-      new: true,
-    }
-  );
+    { returnDocument: "after" }
+  ).select("-password");
 
   return res.json({
     success: true,
     message: "Resume uploaded and skills extracted successfully",
     data: {
       fileName: req.file.filename,
-      profile,
+      profile: user,
     },
   });
 }

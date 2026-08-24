@@ -1,22 +1,9 @@
-import { Router }
-from "express";
+import { Router } from "express";
+import { protect } from "../auth/auth.middleware.js";
+import { getMatchesHandler } from "./match.controller.js";
 
-import { protect }
-from "../auth/auth.middleware.js";
+const router = Router();
 
-import {
-getMatches
-}
-from "./match.controller.js";
-
-const router=Router();
-
-router.get(
-"/",
-
-protect,
-
-getMatches
-);
+router.get("/", protect, getMatchesHandler);
 
 export default router;

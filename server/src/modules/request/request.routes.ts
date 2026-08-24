@@ -1,14 +1,19 @@
 import { Router } from "express";
 import { protect } from "../auth/auth.middleware.js";
-import { sendRequest, getIncoming, acceptRequest, rejectRequest, getOutgoing } from "./request.controller.js";
-
+import {
+  sendRequestHandler,
+  getIncomingHandler,
+  acceptRequestHandler,
+  rejectRequestHandler,
+  getOutgoingHandler,
+} from "./request.controller.js";
 
 const router = Router();
 
-router.post("/:receiverId", protect, sendRequest);
-router.post("/accept/:requestId", protect, acceptRequest);
-router.post("/reject/:requestId", protect, rejectRequest);
-router.get("/outgoing", protect, getOutgoing);
-router.get("/incoming", protect, getIncoming);
+router.post("/:receiverId", protect, sendRequestHandler);
+router.post("/accept/:requestId", protect, acceptRequestHandler);
+router.post("/reject/:requestId", protect, rejectRequestHandler);
+router.get("/outgoing", protect, getOutgoingHandler);
+router.get("/incoming", protect, getIncomingHandler);
 
 export default router;

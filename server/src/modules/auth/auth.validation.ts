@@ -14,5 +14,11 @@ export const loginSchema = z.object({
   password: z.string(),
 });
 
+export const updateProfileSchema = z.object({
+  headline: z.string().trim().max(120).optional(),
+  bio: z.string().trim().max(1000).optional(),
+});
+
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

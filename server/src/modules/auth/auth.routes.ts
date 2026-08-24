@@ -1,14 +1,19 @@
 import { Router } from "express";
-import { login, logout, me, signup } from "./auth.controller.js";
+import {
+  loginHandler,
+  logoutHandler,
+  meHandler,
+  signupHandler,
+} from "./auth.controller.js";
 import { validate } from "../../middleware/validate.js";
 import { loginSchema, signupSchema } from "./auth.validation.js";
 import { protect } from "./auth.middleware.js";
 
 const router = Router();
 
-router.post("/signup", validate(signupSchema), signup);
-router.post("/login", validate(loginSchema), login);
-router.post("/logout", logout);
-router.get("/me", protect, me);
+router.post("/signup", validate(signupSchema), signupHandler);
+router.post("/login", validate(loginSchema), loginHandler);
+router.post("/logout", logoutHandler);
+router.get("/me", protect, meHandler);
 
 export default router;

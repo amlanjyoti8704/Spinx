@@ -26,6 +26,31 @@ const userSchema = new Schema(
       type: String,
       default: "",
     },
+
+    resumeUrl: {
+      type: String,
+      default: "",
+    },
+
+    parsedText: {
+      type: String,
+      default: "",
+    },
+
+    skills: {
+      type: [String],
+      default: [],
+    },
+
+    headline: {
+      type: String,
+      default: "",
+    },
+
+    bio: {
+      type: String,
+      default: "",
+    },
   },
   {
     timestamps: true,

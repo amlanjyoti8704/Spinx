@@ -1,12 +1,10 @@
 import { Request, Response } from "express";
-
-import { AuthService } from "./auth.service.js";
-
+import { AuthRequest } from "./auth.middleware.js";
+import * as authService from "./auth.service.js";
 import { setAuthCookie, clearAuthCookie } from "../../utils/cookies.js";
+import { successResponse } from "../../utils/apiResponse.js";
 
-const authService = new AuthService();
-
-export const signup = async (req: Request, res: Response) => {
+export const signupHandler = async (req: Request, res: Response) => {
   const result = await authService.signup(req.body);
 
   setAuthCookie(res, result.token);
@@ -17,7 +15,7 @@ export const signup = async (req: Request, res: Response) => {
   });
 };
 
-export const login = async (req: Request, res: Response) => {
+export const loginHandler = async (req: Request, res: Response) => {
   const result = await authService.login(req.body);
 
   setAuthCookie(res, result.token);
@@ -28,7 +26,7 @@ export const login = async (req: Request, res: Response) => {
   });
 };
 
-export const logout = (req: Request, res: Response) => {
+export const logoutHandler = (req: Request, res: Response) => {
   clearAuthCookie(res);
 
   res.json({
@@ -36,11 +34,23 @@ export const logout = (req: Request, res: Response) => {
   });
 };
 
-export const me = async (req: any, res: Response) => {
-  const user = await authService.me(req.userId);
+export const meHandler = async (req: AuthRequest, res: Response) => {
+  const user = await authService.getMe(req.userId!);
 
   res.json({
     success: true,
     data: user,
   });
 };
+
+export async function getMyProfile(req: AuthRequest, res: Response) {
+  const profile = await authService.getMyProfile(req.userId!);
+
+  return successResponse(res, "Profile fetched successfully", profile);
+}
+
+export async function updateMyProfile(req: AuthRequest, res: Response) {
+  const profile = await authService.updateMyProfile(req.userId!, req.body);
+
+  return successResponse(res, "Profile updated successfully", profile);
+}

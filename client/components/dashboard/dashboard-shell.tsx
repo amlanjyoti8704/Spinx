@@ -3,7 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, LoaderCircle, LogOut, Upload } from "lucide-react";
-
+import { AppNavigation } from "@/components/layout/app-navigation";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 import { Button } from "@/components/ui/button";
@@ -165,12 +165,13 @@ export function DashboardShell() {
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <AppNavigation />
         <header className="flex flex-col gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
+            {/* <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
               SPINX
-            </p>
+            </p> */}
             <h1 className="mt-2 text-3xl font-semibold">
               Welcome, {user.name}
             </h1>
@@ -179,13 +180,16 @@ export function DashboardShell() {
             </p>
           </div>
 
-          <Button type="button" onClick={() => router.push("/matches")}>
+          {/* <Button type="button" onClick={() => router.push("/matches")}>
             Find matches
           </Button>
             <Button type="button" onClick={() => router.push("/requests")}>
             Connection requests
           </Button>
-          <Button
+          <Button type="button" onClick={() => router.push("/chat")}>
+            Messages
+            </Button> */}
+          {/* <Button
             type="button"
             variant="outline"
             onClick={() => void handleLogout()}
@@ -193,7 +197,7 @@ export function DashboardShell() {
           >
             <LogOut className="size-4 text-black" />
             Log out
-          </Button>
+          </Button> */}
         </header>
 
         {error ? (

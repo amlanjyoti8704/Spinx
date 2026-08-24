@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { AppNavigation } from "@/components/layout/app-navigation";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 import { Badge } from "@/components/ui/badge";
@@ -27,18 +28,13 @@ type MatchUser = {
   name: string;
   email: string;
   avatar: string;
-};
-
-type MatchProfile = {
-  _id: string;
-  userId: MatchUser;
   headline: string;
   bio: string;
   skills: string[];
 };
 
 type Match = {
-  profile: MatchProfile;
+  user: MatchUser;
   score: number;
   commonSkills: string[];
 };
@@ -119,7 +115,8 @@ export function MatchesShell() {
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <AppNavigation />
         <header className="flex flex-col gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <button
@@ -131,9 +128,9 @@ export function MatchesShell() {
               Back to dashboard
             </button>
 
-            <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
+            {/* <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
               SPINX
-            </p>
+            </p> */}
 
             <h1 className="mt-2 text-3xl font-semibold">
               Developer matches
@@ -173,13 +170,13 @@ export function MatchesShell() {
         ) : (
           <section className="grid gap-5 md:grid-cols-2">
             {matches.map((match) => {
-              const developer = match.profile.userId;
+              const developer = match.user;
               const requestSent = sentRequests.includes(developer._id);
               const isSending = sendingTo === developer._id;
 
               return (
                 <Card
-                  key={match.profile._id}
+                  key={developer._id}
                   className="border border-white/10 bg-white/5 text-slate-100"
                 >
                   <CardHeader>
@@ -188,7 +185,7 @@ export function MatchesShell() {
                         <CardTitle>{developer.name}</CardTitle>
 
                         <CardDescription>
-                          {match.profile.headline || developer.email}
+                          {developer.headline || developer.email}
                         </CardDescription>
                       </div>
 
@@ -199,9 +196,9 @@ export function MatchesShell() {
                   </CardHeader>
 
                   <CardContent className="space-y-5">
-                    {match.profile.bio ? (
+                    {developer.bio ? (
                       <p className="text-sm leading-6 text-slate-300">
-                        {match.profile.bio}
+                        {developer.bio}
                       </p>
                     ) : null}
 

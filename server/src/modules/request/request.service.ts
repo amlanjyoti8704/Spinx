@@ -2,112 +2,87 @@ import { Request, RequestStatus } from "../../models/request.model.js";
 import { AppError } from "../../errors/AppError.js";
 import { Conversation } from "../../models/conversation.model.js";
 
-export class RequestService {
+export async function sendRequest(senderId: string, receiverId: string) {
+  if (senderId === receiverId) {
+    throw new AppError("Cannot send request to yourself", 400);
+  }
 
-    async sendRequest(senderId:string,receiverId:string){
+  const existing = await Request.findOne({
+    senderId,
+    receiverId,
+  });
 
-        if(senderId===receiverId){
-            throw new AppError(
-                "Cannot send request to yourself",
-                400
-            );
-        }
+  if (existing) {
+    throw new AppError("Request already exists", 409);
+  }
 
-        const existing=await Request.findOne({
-
-            senderId,
-
-            receiverId
-
-        });
-
-        if(existing){
-
-            throw new AppError(
-
-                "Request already exists",
-
-                409
-
-            );
-
-        }
-
-        return await Request.create({
-
-            senderId,
-
-            receiverId
-
-        });
-
-    }
-
-    async acceptRequest(requestId: string, userId: string) {
-        const request = await Request.findById(requestId);
-        if (!request) {
-            throw new AppError("Request not found", 404);
-        }
-
-        if (request.receiverId.toString() !== userId) {
-            throw new AppError("Not authorized to accept this request", 403);
-        }
-
-        if (request.status !== RequestStatus.PENDING) {
-            throw new AppError("Request is not pending", 400);
-        }
-
-        request.status = RequestStatus.ACCEPTED;
-        await request.save();
-
-        const exists = await Conversation.findOne({
-            participants: {
-                $all: [request.senderId, request.receiverId],
-            },
-        });
-
-        if (!exists) {
-            await Conversation.create({
-                participants: [request.senderId, request.receiverId],
-            });
-        }
-
-        return request;
-    }
-
-    async rejectRequest(requestId: string, userId: string) {
-        const request = await Request.findById(requestId);
-        if (!request) {
-            throw new AppError("Request not found", 404);
-        }
-
-        if (request.receiverId.toString() !== userId) {
-            throw new AppError("Not authorized to reject this request", 403);
-        }
-
-        if (request.status !== RequestStatus.PENDING) {
-            throw new AppError("Request is not pending", 400);
-        }
-
-        request.status = RequestStatus.REJECTED;
-        await request.save();
-        return request;
-    }
-
-    async getIncoming(userId: string) {
-        return await Request.find({ receiverId: userId }).populate(
-            "senderId",
-            "name email avatar"
-        );
-    }
-
-    async getOutgoing(userId: string) {
-        return await Request.find({ senderId: userId }).populate(
-            "receiverId",
-            "name email avatar"
-        );
-    }
-
+  return await Request.create({
+    senderId,
+    receiverId,
+  });
 }
 
-export const requestService = new RequestService();
+export async function acceptRequest(requestId: string, userId: string) {
+  const request = await Request.findById(requestId);
+  if (!request) {
+    throw new AppError("Request not found", 404);
+  }
+
+  if (request.receiverId.toString() !== userId) {
+    throw new AppError("Not authorized to accept this request", 403);
+  }
+
+  if (request.status !== RequestStatus.PENDING) {
+    throw new AppError("Request is not pending", 400);
+  }
+
+  request.status = RequestStatus.ACCEPTED;
+  await request.save();
+
+  const exists = await Conversation.findOne({
+    participants: {
+      $all: [request.senderId, request.receiverId],
+    },
+  });
+
+  if (!exists) {
+    await Conversation.create({
+      participants: [request.senderId, request.receiverId],
+    });
+  }
+
+  return request;
+}
+
+export async function rejectRequest(requestId: string, userId: string) {
+  const request = await Request.findById(requestId);
+  if (!request) {
+    throw new AppError("Request not found", 404);
+  }
+
+  if (request.receiverId.toString() !== userId) {
+    throw new AppError("Not authorized to reject this request", 403);
+  }
+
+  if (request.status !== RequestStatus.PENDING) {
+    throw new AppError("Request is not pending", 400);
+  }
+
+  request.status = RequestStatus.REJECTED;
+  await request.save();
+  return request;
+}
+
+export async function getIncoming(userId: string) {
+  return await Request.find({ receiverId: userId }).populate(
+    "senderId",
+    "name email avatar"
+  );
+}
+
+export async function getOutgoing(userId: string) {
+  return await Request.find({ senderId: userId }).populate(
+    "receiverId",
+    "name email avatar"
+  );
+}

@@ -1,21 +1,15 @@
 import { Router } from "express";
-
 import { protect } from "../auth/auth.middleware.js";
-
 import {
-  getConversations,
-  getMessages,
-  sendMessage,
+  getConversationsHandler,
+  getMessagesHandler,
+  sendMessageHandler,
 } from "./chat.controller.js";
 
 const router = Router();
 
-router.use(protect);
-
-router.get("/", getConversations);
-
-router.get("/:conversationId/messages", getMessages);
-
-router.post("/:conversationId/messages", sendMessage);
+router.get("/", protect, getConversationsHandler);
+router.get("/:conversationId/messages", protect, getMessagesHandler);
+router.post("/:conversationId/messages", protect, sendMessageHandler);
 
 export default router;

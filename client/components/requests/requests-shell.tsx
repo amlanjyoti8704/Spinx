@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 
+import { AppNavigation } from "@/components/layout/app-navigation";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 import { Badge } from "@/components/ui/badge";
@@ -134,7 +135,8 @@ export function RequestsShell() {
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <AppNavigation />
         <header className="border-b border-white/10 pb-6">
           <button
             className="mb-4 flex items-center gap-2 text-sm text-sky-300 hover:text-sky-100"
@@ -145,9 +147,9 @@ export function RequestsShell() {
             Back to dashboard
           </button>
 
-          <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
+          {/* <p className="text-sm uppercase tracking-[0.24em] text-sky-300">
             SPINX
-          </p>
+          </p> */}
 
           <h1 className="mt-2 text-3xl font-semibold">
             Connection requests

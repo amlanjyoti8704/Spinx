@@ -1,66 +1,28 @@
-import { Profile } from "../../models/profile.model.js";
+import { User } from "../../models/user.model.js";
 import { calculateMatchScore } from "../../utils/calculateMatchScore.js";
 
+export async function getMatches(userId: string) {
+  const current = await User.findById(userId).select("skills");
 
-export class MatchService{
+  if (!current || current.skills.length === 0) return [];
 
-async getMatches(
-userId:string
-){
+  const users = await User.find({
+    _id: { $ne: userId },
+    skills: { $exists: true, $ne: [] },
+  }).select("name email avatar skills headline bio");
 
-const current=
-    await Profile.findOne({
-        userId
-});
+  const matches = users
+    .map((user) => {
+      const result = calculateMatchScore(current.skills, user.skills);
 
-if(!current) return [];
+      return {
+        user,
+        score: result.score,
+        commonSkills: result.commonSkills,
+      };
+    })
+    .filter((m) => m.score > 0)
+    .sort((a, b) => b.score - a.score);
 
-const profiles = await Profile.find({
-  userId: {
-    $ne: userId,
-  },
-}).populate("userId", "name email avatar");
-
-const matches=
-profiles
-.map(profile=>{
-
-const result=
-calculateMatchScore(
-
-current.skills,
-
-profile.skills
-
-);
-
-return{
-
-profile,
-
-score:result.score,
-
-commonSkills:
-result.commonSkills
-
-};
-
-})
-.filter(
-m=>m.score>0
-)
-
-.sort(
-(a,b)=>
-b.score-a.score
-);
-
-return matches;
-
+  return matches;
 }
-
-}
-
-export const
-matchService=
-new MatchService();

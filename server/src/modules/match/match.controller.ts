@@ -1,29 +1,12 @@
 import { Response } from "express";
+import { AuthRequest } from "../auth/auth.middleware.js";
+import { getMatches } from "./match.service.js";
 
-import { AuthRequest }
-from "../auth/auth.middleware.js";
+export async function getMatchesHandler(req: AuthRequest, res: Response) {
+  const matches = await getMatches(req.userId!);
 
-import { matchService }
-from "./match.service.js";
-
-export async function
-getMatches(
-req:AuthRequest,
-res:Response
-){
-
-const matches=
-await matchService
-.getMatches(
-req.userId!
-);
-
-return res.json({
-
-success:true,
-
-data:matches
-
-});
-
+  return res.json({
+    success: true,
+    data: matches,
+  });
 }
