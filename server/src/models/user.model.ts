@@ -1,5 +1,76 @@
 import mongoose, { Schema, InferSchemaType } from "mongoose";
 
+const developerProfileSchema = new Schema(
+  {
+    skills: {
+      languages: {
+        type: [String],
+        default: [],
+      },
+      frameworks: {
+        type: [String],
+        default: [],
+      },
+      databases: {
+        type: [String],
+        default: [],
+      },
+      tools: {
+        type: [String],
+        default: [],
+      },
+    },
+
+    projects: [
+      {
+        name: {
+          type: String,
+          default: "",
+        },
+        domain: {
+          type: String,
+          default: "",
+        },
+        description: {
+          type: String,
+          default: "",
+        },
+        technologies: {
+          type: [String],
+          default: [],
+        },
+      },
+    ],
+
+    experience: [
+      {
+        role: {
+          type: String,
+          default: "",
+        },
+        domain: {
+          type: String,
+          default: "",
+        },
+        responsibilities: {
+          type: [String],
+          default: [],
+        },
+        achievements: {
+          type: [String],
+          default: [],
+        },
+      },
+    ],
+
+    interests: {
+      type: [String],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
 const userSchema = new Schema(
   {
     name: {
@@ -37,9 +108,16 @@ const userSchema = new Schema(
       default: "",
     },
 
+    // Existing field retained for backward compatibility
     skills: {
       type: [String],
       default: [],
+    },
+
+    // New AI-extracted structured developer profile
+    developerProfile: {
+      type: developerProfileSchema,
+      default: () => ({}),
     },
 
     headline: {

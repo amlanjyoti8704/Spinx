@@ -1,21 +1,26 @@
-services:
 
+services:
   mongodb:
     image: mongo:8
-
     container_name: spinx-mongodb
-
     restart: unless-stopped
-
     ports:
       - "27017:27017"
-
     environment:
       MONGO_INITDB_DATABASE: spinx
-
     volumes:
       - mongo-data:/data/db
 
-volumes:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: spinx-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
 
+volumes:
   mongo-data:
+  qdrant-data:
