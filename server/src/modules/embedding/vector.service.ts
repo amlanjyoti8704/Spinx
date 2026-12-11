@@ -7,14 +7,10 @@ const COLLECTION =
   process.env.QDRANT_COLLECTION || "developers";
 
 // Convert MongoDB ObjectId into a deterministic UUID
-function toPointId(userId: string): string {
-  const hash = createHash("sha256")
-    .update(userId)
-    .digest("hex");
-
+export function getDeveloperPointId(userId: string): string {
+  const hash = createHash("sha256").update(userId).digest("hex");
   const hex = hash.slice(0, 32).split("");
 
-  // Set UUID version and variant bits
   hex[12] = "5";
   hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
 
@@ -51,7 +47,7 @@ export async function upsertDeveloperVectors(
     throw new Error("No embeddings available for Qdrant upsert");
   }
 
-  const pointId = toPointId(userId);
+  const pointId = getDeveloperPointId(userId);
 
   await qdrant.upsert(COLLECTION, {
     wait: true,
@@ -69,3 +65,76 @@ export async function upsertDeveloperVectors(
 
   return pointId;
 }
+
+
+type VectorName = "skills" | "projects" | "experience";
+
+interface DeveloperCandidate {
+  userId: string;
+  scores: Partial<Record<VectorName, number>>;
+}
+
+export async function findSimilarDevelopers(
+  userId: string,
+  limit = 30
+): Promise<DeveloperCandidate[]> {
+  const pointId = getDeveloperPointId(userId);
+
+  // Retrieve the current developer's stored vectors
+  const points = await qdrant.retrieve(COLLECTION, {
+    ids: [pointId],
+    with_vector: true,
+    with_payload: false,
+  });
+
+  if (points.length === 0) {
+    throw new Error("Developer embeddings not found in Qdrant");
+  }
+
+  const vectors = points[0].vector as Record<string, number[]>;
+
+  const vectorNames: VectorName[] = [
+    "skills",
+    "projects",
+    "experience",
+  ];
+
+  const candidates = new Map<string, DeveloperCandidate>();
+
+  for (const vectorName of vectorNames) {
+    // Skip sections without an embedding
+    if (!vectors[vectorName]) continue;
+
+    const result = await qdrant.query(COLLECTION, {
+      query: pointId,
+      using: vectorName,
+      limit,
+      with_payload: ["userId"],
+      filter: {
+        must_not: [
+          {
+            key: "userId",
+            match: { value: userId },
+          },
+        ],
+      },
+    });
+
+    for (const point of result.points) {
+      const candidateId = point.payload?.userId;
+
+      if (typeof candidateId !== "string") continue;
+
+      const existing = candidates.get(candidateId) || {
+        userId: candidateId,
+        scores: {},
+      };
+
+      existing.scores[vectorName] = point.score;
+      candidates.set(candidateId, existing);
+    }
+  }
+
+  return Array.from(candidates.values());
+}
+
