@@ -1,11 +1,8 @@
 
-import fs from "fs/promises";
 import { PDFParse } from "pdf-parse";
 import { GoogleGenAI } from "@google/genai";
 
-export async function extractText(filePath: string) {
-  const buffer = await fs.readFile(filePath);
-
+export async function extractText(buffer: Buffer) {
   const parser = new PDFParse({ data: buffer });
   const parsed = await parser.getText();
 

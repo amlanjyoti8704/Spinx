@@ -103,6 +103,16 @@ const userSchema = new Schema(
       default: "",
     },
 
+    resumePublicId: {
+      type: String,
+      default: "",
+    },
+
+    resumeOriginalName: {
+      type: String,
+      default: "",
+    },
+
     parsedText: {
       type: String,
       default: "",
