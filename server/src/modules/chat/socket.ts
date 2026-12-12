@@ -47,6 +47,10 @@ export function initSocket(server: HttpServer) {
   io.on("connection", (socket: Socket) => {
     console.log("Connected:", socket.id);
 
+    // Every authenticated user joins their own private room.
+    socket.join(String(socket.data.userId));
+
+
     socket.on("join-conversation", async (conversationId: string) => {
       try {
         const conversation = await Conversation.findById(conversationId);

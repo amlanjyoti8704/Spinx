@@ -2,18 +2,44 @@ import { Request, RequestStatus } from "../../models/request.model.js";
 import { AppError } from "../../errors/AppError.js";
 import { Conversation } from "../../models/conversation.model.js";
 
+
 export async function sendRequest(senderId: string, receiverId: string) {
   if (senderId === receiverId) {
     throw new AppError("Cannot send request to yourself", 400);
   }
 
-  const existing = await Request.findOne({
-    senderId,
-    receiverId,
+  // Check whether these users are already connected or have a pending request.
+  const activeRequest = await Request.findOne({
+    $or: [
+      { senderId, receiverId },
+      { senderId: receiverId, receiverId: senderId },
+    ],
+    status: { $in: [RequestStatus.PENDING, RequestStatus.ACCEPTED] },
   });
 
-  if (existing) {
-    throw new AppError("Request already exists", 409);
+  if (activeRequest?.status === RequestStatus.ACCEPTED) {
+    throw new AppError("You are already connected with this developer", 409);
+  }
+
+  if (activeRequest?.status === RequestStatus.PENDING) {
+    if (activeRequest.senderId.toString() === senderId) {
+      throw new AppError("Request already sent", 409);
+    }
+
+    throw new AppError("This developer has already sent you a request", 409);
+  }
+
+  // Reuse a previously rejected outgoing request.
+  const rejectedRequest = await Request.findOne({
+    senderId,
+    receiverId,
+    status: RequestStatus.REJECTED,
+  });
+
+  if (rejectedRequest) {
+    rejectedRequest.status = RequestStatus.PENDING;
+    await rejectedRequest.save();
+    return rejectedRequest;
   }
 
   return await Request.create({
@@ -21,6 +47,7 @@ export async function sendRequest(senderId: string, receiverId: string) {
     receiverId,
   });
 }
+
 
 export async function acceptRequest(requestId: string, userId: string) {
   const request = await Request.findById(requestId);

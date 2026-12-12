@@ -22,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { io } from "socket.io-client";
 
 type MatchUser = {
   _id: string;
@@ -42,6 +43,21 @@ type Match = {
 type ApiResponse<T> = {
   success: boolean;
   data: T;
+};
+
+type RequestUser = {
+  _id: string;
+  name: string;
+  email: string;
+  avatar: string;
+};
+
+type ConnectionRequest = {
+  _id: string;
+  senderId: RequestUser;
+  receiverId: RequestUser;
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
+  createdAt: string;
 };
 
 function getErrorMessage(error: unknown) {
@@ -78,8 +94,20 @@ export function MatchesShell() {
 
     async function loadMatches() {
       try {
-        const response = await api.get<ApiResponse<Match[]>>("/matches");
-        setMatches(response.data.data);
+        // const response = await api.get<ApiResponse<Match[]>>("/matches");
+        // setMatches(response.data.data);
+        const [matchesResponse, requestsResponse] = await Promise.all([
+          api.get<ApiResponse<Match[]>>("/matches"),
+          api.get<ApiResponse<ConnectionRequest[]>>("/requests/outgoing"),
+        ]);
+
+        setMatches(matchesResponse.data.data);
+
+        setSentRequests(
+          requestsResponse.data.data
+            .filter((request) => request.status === "PENDING")
+            .map((request) => request.receiverId._id)
+        );
       } catch (requestError) {
         setError(getErrorMessage(requestError));
       } finally {
@@ -89,6 +117,45 @@ export function MatchesShell() {
 
     void loadMatches();
   }, [initialized, router, user]);
+
+  useEffect(() => {
+    if (!initialized || !user) return;
+
+    const serverUrl = (
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api"
+    ).replace(/\/api$/, "");
+
+    const socket = io(serverUrl, {
+      withCredentials: true,
+    });
+
+    function handleRequestAccepted(request: {
+      _id: string;
+      senderId: string;
+      receiverId: string;
+      status: string;
+    }) {
+      const otherUserId =
+        request.senderId === user?._id
+          ? request.receiverId
+          : request.senderId;
+
+      setMatches((current) =>
+        current.filter((match) => match.user._id !== otherUserId)
+      );
+
+      setSentRequests((current) =>
+        current.filter((id) => id !== otherUserId)
+      );
+    }
+
+    socket.on("request-accepted", handleRequestAccepted);
+
+    return () => {
+      socket.off("request-accepted", handleRequestAccepted);
+      socket.disconnect();
+    };
+  }, [initialized, user]);
 
   async function handleSendRequest(receiverId: string) {
     setError(null);

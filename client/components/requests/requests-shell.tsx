@@ -23,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { io } from "socket.io-client";
 
 type RequestStatus = "PENDING" | "ACCEPTED" | "REJECTED";
 
@@ -96,6 +97,51 @@ export function RequestsShell() {
 
     void loadRequests();
   }, [initialized, router, user]);
+
+  useEffect(() => {
+  if (!initialized || !user) return;
+
+  const serverUrl = (
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api"
+  ).replace(/\/api$/, "");
+
+  const socket = io(serverUrl, {
+    withCredentials: true,
+  });
+
+  function handleNewRequest(request: ConnectionRequest) {
+    setIncoming((current) => {
+      const existingIndex = current.findIndex(
+        (item) => item._id === request._id
+      );
+
+      if (existingIndex !== -1) {
+        return current.map((item) =>
+          item._id === request._id ? request : item
+        );
+      }
+
+      return [request, ...current];
+    });
+  }
+
+  function handleRequestAccepted(request: ConnectionRequest) {
+    setOutgoing((current) =>
+      current.map((item) =>
+        item._id === request._id ? request : item
+      )
+    );
+  }
+
+  socket.on("request-received", handleNewRequest);
+  socket.on("request-accepted", handleRequestAccepted);
+
+  return () => {
+  socket.off("request-received", handleNewRequest);
+  socket.off("request-accepted", handleRequestAccepted);
+  socket.disconnect();
+};
+}, [initialized, user]);
 
   async function handleRequestAction(
     requestId: string,
