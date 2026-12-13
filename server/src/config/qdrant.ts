@@ -1,10 +1,14 @@
 
 import { QdrantClient } from "@qdrant/js-client-rest";
+import "dotenv/config";
 
 const qdrantUrl = process.env.QDRANT_URL || "http://localhost:6333";
 
+const qdrantApiKey = process.env.QDRANT_API_KEY;
+
 export const qdrant = new QdrantClient({
   url: qdrantUrl,
+  ...(qdrantApiKey ? { apiKey: qdrantApiKey } : {}),
 });
 
 const COLLECTION = process.env.QDRANT_COLLECTION || "developers";
