@@ -42,4 +42,11 @@ export async function initializeQdrant() {
   } else {
     console.log(`Qdrant collection '${COLLECTION}' already exists`);
   }
+
+  await qdrant.createPayloadIndex(COLLECTION, {
+    field_name: "userId",
+    field_schema: "keyword",
+  });
+
+  console.log("Qdrant userId payload index ready");
 }
