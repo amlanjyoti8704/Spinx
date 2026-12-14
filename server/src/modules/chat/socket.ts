@@ -7,16 +7,16 @@ import { Conversation } from "../../models/conversation.model.js";
 
 let io: Server;
 
-function getCookieValue(cookieHeader: string | undefined, name: string) {
-  if (!cookieHeader) return undefined;
+// function getCookieValue(cookieHeader: string | undefined, name: string) {
+//   if (!cookieHeader) return undefined;
 
-  const cookie = cookieHeader
-    .split(";")
-    .map((item) => item.trim())
-    .find((item) => item.startsWith(`${name}=`));
+//   const cookie = cookieHeader
+//     .split(";")
+//     .map((item) => item.trim())
+//     .find((item) => item.startsWith(`${name}=`));
 
-  return cookie?.slice(name.length + 1);
-}
+//   return cookie?.slice(name.length + 1);
+// }
 
 export function initSocket(server: HttpServer) {
   io = new Server(server, {
@@ -27,7 +27,7 @@ export function initSocket(server: HttpServer) {
   });
 
   io.use((socket, next) => {
-    const token = getCookieValue(socket.handshake.headers.cookie, "token");
+    const token = socket.handshake.auth.token;
 
     if (!token) {
       return next(new Error("Unauthorized"));

@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { io } from "socket.io-client";
+import { io, Socket } from "socket.io-client";
 
 type RequestStatus = "PENDING" | "ACCEPTED" | "REJECTED";
 
@@ -98,49 +98,69 @@ export function RequestsShell() {
     void loadRequests();
   }, [initialized, router, user]);
 
-  useEffect(() => {
+useEffect(() => {
   if (!initialized || !user) return;
 
-  const serverUrl = (
-    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api"
-  ).replace(/\/api$/, "");
+  let socket: Socket | null = null;
+  let cancelled = false;
 
-  const socket = io(serverUrl, {
-    withCredentials: true,
-  });
-
-  function handleNewRequest(request: ConnectionRequest) {
-    setIncoming((current) => {
-      const existingIndex = current.findIndex(
-        (item) => item._id === request._id
+  async function connectSocket() {
+    try {
+      const response = await api.get<ApiResponse<{ token: string }>>(
+        "/auth/socket-token"
       );
 
-      if (existingIndex !== -1) {
-        return current.map((item) =>
-          item._id === request._id ? request : item
+      if (cancelled) return;
+
+      socket = io("https://spinx-server.onrender.com", {
+        auth: {
+          token: response.data.data.token,
+        },
+        withCredentials: true,
+      });
+
+      function handleNewRequest(request: ConnectionRequest) {
+        setIncoming((current) => {
+          if (current.some((item) => item._id === request._id)) {
+            return current.map((item) =>
+              item._id === request._id ? request : item
+            );
+          }
+
+          return [request, ...current];
+        });
+      }
+
+      function handleRequestAccepted(request: {
+        _id: string;
+        status: RequestStatus;
+      }) {
+        setOutgoing((current) =>
+          current.map((item) =>
+            item._id === request._id
+              ? { ...item, status: request.status }
+              : item
+          )
         );
       }
 
-      return [request, ...current];
-    });
+      socket.on("request-received", handleNewRequest);
+      socket.on("request-accepted", handleRequestAccepted);
+
+      socket.on("connect_error", (error) => {
+        console.error("Socket connection failed:", error.message);
+      });
+    } catch (error) {
+      console.error("Socket authentication failed:", error);
+    }
   }
 
-  function handleRequestAccepted(request: ConnectionRequest) {
-    setOutgoing((current) =>
-      current.map((item) =>
-        item._id === request._id ? request : item
-      )
-    );
-  }
-
-  socket.on("request-received", handleNewRequest);
-  socket.on("request-accepted", handleRequestAccepted);
+  void connectSocket();
 
   return () => {
-  socket.off("request-received", handleNewRequest);
-  socket.off("request-accepted", handleRequestAccepted);
-  socket.disconnect();
-};
+    cancelled = true;
+    socket?.disconnect();
+  };
 }, [initialized, user]);
 
   async function handleRequestAction(

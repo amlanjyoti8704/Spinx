@@ -3,6 +3,7 @@ import { AuthRequest } from "./auth.middleware.js";
 import * as authService from "./auth.service.js";
 import { setAuthCookie, clearAuthCookie } from "../../utils/cookies.js";
 import { successResponse } from "../../utils/apiResponse.js";
+import { generateSocketToken } from "../../utils/jwt.js";
 
 export const signupHandler = async (req: Request, res: Response) => {
   const result = await authService.signup(req.body);
@@ -54,3 +55,12 @@ export async function updateMyProfile(req: AuthRequest, res: Response) {
 
   return successResponse(res, "Profile updated successfully", profile);
 }
+
+export const socketTokenHandler = (req: AuthRequest, res: Response) => {
+  const token = generateSocketToken(req.userId!);
+
+  return res.json({
+    success: true,
+    data: { token },
+  });
+};

@@ -103,18 +103,30 @@ export function ChatShell() {
       return;
     }
 
-    const serverUrl = (
-      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api"
-    ).replace(/\/api$/, "");
-
-    const nextSocket = io(serverUrl, {
+    const nextSocket = io("https://spinx-server.onrender.com", {
       withCredentials: true,
+      auth: (callback) => {
+        api
+          .get<ApiResponse<{ token: string }>>("/auth/socket-token")
+          .then((response) => {
+            callback({ token: response.data.data.token });
+          })
+          .catch((error) => {
+            console.error("Socket token failed:", error);
+            callback({});
+          });
+      },
     });
 
     setSocket(nextSocket);
 
+    nextSocket.on("connect_error", (error) => {
+      console.error("Socket connection failed:", error.message);
+    });
+
     return () => {
       nextSocket.disconnect();
+      setSocket(null);
     };
   }, [initialized, router, user]);
 

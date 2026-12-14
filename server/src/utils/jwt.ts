@@ -12,3 +12,9 @@ export function verifyToken(token: string) {
     userId: string;
   };
 }
+
+export function generateSocketToken(userId: string) {
+  return jwt.sign({ userId }, env.JWT_SECRET, {
+    expiresIn: "5m",
+  });
+}
