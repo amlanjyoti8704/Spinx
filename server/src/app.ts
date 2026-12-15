@@ -15,9 +15,11 @@ import chatRoutes from "./modules/chat/chat.routes.js";
 
 const app = express();
 
+const allowedOrigins = env.CLIENT_URL;
+
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: allowedOrigins,
     credentials: true,
   })
 );
