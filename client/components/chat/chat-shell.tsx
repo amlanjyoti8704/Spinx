@@ -72,6 +72,8 @@ export function ChatShell() {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewProfile, setPreviewProfile] = useState<any>(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
 
   const selectedConversation = useMemo(
     () =>
@@ -95,6 +97,25 @@ export function ChatShell() {
     });
   }
 
+  async function handleProfileClick() {
+    if (!otherParticipant?._id) return;
+
+    setIsLoadingProfile(true);
+    setPreviewProfile(null);
+
+    try {
+      const response = await api.get<ApiResponse<any>>(
+        `/profile/${otherParticipant._id}`
+      );
+
+      setPreviewProfile(response.data.data);
+    } catch (error) {
+      setError(getErrorMessage(error));
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  }
+
   useEffect(() => {
     if (!initialized) return;
 
@@ -103,7 +124,9 @@ export function ChatShell() {
       return;
     }
 
-    const nextSocket = io("https://spinx-server.onrender.com", {
+    const socketUrl=process.env.NEXT_PUBLIC_SOCKETE_URL??(process.env.NODE_ENV==="development"?"http://localhost:5000":"https://spinx-server.onrender.com");
+
+    const nextSocket = io(socketUrl, {
       withCredentials: true,
       auth: (callback) => {
         api
@@ -340,9 +363,14 @@ export function ChatShell() {
               {selectedConversation ? (
                 <>
                   <div className="border-b border-white/10 px-5 py-4">
-                    <h2 className="font-semibold">
-                      {otherParticipant?.name ?? "Developer"}
-                    </h2>
+                    <button
+                      type="button"
+                      onClick={handleProfileClick}
+                      disabled={!otherParticipant || isLoadingProfile}
+                      className="font-semibold transition hover:text-sky-300 disabled:cursor-not-allowed"
+                    >
+                      {isLoadingProfile ? "Loading profile..." : otherParticipant?.name ?? "Developer"}
+                    </button>
                   </div>
 
                   <div className="flex-1 space-y-3 overflow-y-auto p-5">
@@ -400,6 +428,70 @@ export function ChatShell() {
           </div>
         )}
       </div>
+      {previewProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setPreviewProfile(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-5 flex items-start justify-between">
+              <div>
+                <h2 className="text-2xl font-semibold">
+                  {previewProfile.name}
+                </h2>
+
+                <p className="mt-1 text-sm text-sky-300">
+                  {previewProfile.headline || "Developer"}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewProfile(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="mb-6 text-sm leading-6 text-slate-300">
+              {previewProfile.bio || "No bio added yet."}
+            </p>
+
+            <div className="space-y-4">
+              {Object.entries(previewProfile.skills ?? {}).map(
+                ([category, skills]) => {
+                  const skillList = skills as string[];
+
+                  if (!skillList.length) return null;
+
+                  return (
+                    <div key={category}>
+                      <h3 className="mb-2 text-sm font-semibold capitalize text-slate-200">
+                        {category}
+                      </h3>
+
+                      <div className="flex flex-wrap gap-2">
+                        {skillList.map((skill) => (
+                          <span
+                            key={skill}
+                            className="rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1 text-xs text-sky-200"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
