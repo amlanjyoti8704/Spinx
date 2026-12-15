@@ -190,6 +190,7 @@ export async function getSkillsOverview(userId: string) {
     .slice(0, 10);
 
   return { popularSkills, commonSkills };
+}
 export async function getPublicProfile(userId: string) {
   if (!mongoose.isValidObjectId(userId)) {
     throw new AppError("Invalid user ID", 400);
