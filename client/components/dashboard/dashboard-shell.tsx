@@ -25,6 +25,16 @@ type Profile = {
   skills: string[];
 };
 
+type SkillStat = {
+  skill: string;
+  count: number;
+};
+
+type SkillsOverview = {
+  popularSkills: SkillStat[];
+  commonSkills: SkillStat[];
+};
+
 type ApiResponse<T> = {
   success: boolean;
   data: T;
@@ -50,6 +60,7 @@ export function DashboardShell() {
   const logout = useAuthStore((state) => state.logout);
 
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [skillsOverview, setSkillsOverview] = useState<SkillsOverview | null>(null);
   const [headline, setHeadline] = useState("");
   const [bio, setBio] = useState("");
 
@@ -79,6 +90,15 @@ export function DashboardShell() {
         setProfile(nextProfile);
         setHeadline(nextProfile?.headline ?? "");
         setBio(nextProfile?.bio ?? "");
+        try {
+          const skillsResponse = await api.get<ApiResponse<SkillsOverview>>(
+            "/profile/skills-overview"
+          );
+
+          setSkillsOverview(skillsResponse.data.data);
+        } catch (requestError) {
+          setError(getErrorMessage(requestError));
+        }
       } catch (requestError) {
         setError(getErrorMessage(requestError));
       } finally {
@@ -141,6 +161,15 @@ export function DashboardShell() {
       setProfile(response.data.data.profile);
       setHeadline(response.data.data.profile.headline ?? "");
       setBio(response.data.data.profile.bio ?? "");
+      try {
+        const skillsResponse = await api.get<ApiResponse<SkillsOverview>>(
+          "/profile/skills-overview"
+        );
+
+        setSkillsOverview(skillsResponse.data.data);
+      } catch (requestError) {
+        setError(getErrorMessage(requestError));
+      }
       setMessage("Resume uploaded and skills extracted.");
     } catch (requestError) {
       setError(getErrorMessage(requestError));
@@ -316,6 +345,59 @@ export function DashboardShell() {
             </Card>
           </div>
         </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="border border-white/10 bg-white/5 text-slate-200">
+            <CardHeader>
+              <CardTitle>Popular Skills</CardTitle>
+              <CardDescription>
+                Skills used by the most developers on SPINX.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-3">
+              {skillsOverview?.popularSkills.length ? (
+                skillsOverview.popularSkills.map(({ skill, count }) => (
+                  <div key={skill} className="flex items-center justify-between">
+                    <Badge>{skill}</Badge>
+                    <span className="text-sm text-slate-400">
+                      {count} developers
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-slate-400">No skill data yet.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border border-white/10 bg-white/5 text-slate-200">
+            <CardHeader>
+              <CardTitle>Common With You</CardTitle>
+              <CardDescription>
+                Skills shared by other developers who have skills in common with you.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-3">
+              {skillsOverview?.commonSkills.length ? (
+                skillsOverview.commonSkills.map(({ skill, count }) => (
+                  <div key={skill} className="flex items-center justify-between">
+                    <Badge>{skill}</Badge>
+                    <span className="text-sm text-slate-400">
+                      {count} developers
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-slate-400">
+                  Upload a resume to discover developers with shared skills.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
       </div>
     </main>
   );

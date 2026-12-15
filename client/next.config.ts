@@ -5,7 +5,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: "https://spinx-server.onrender.com/api/:path*",
+        destination:
+          process.env.NODE_ENV === "development"
+            ? "http://localhost:5000/api/:path*"
+            : "https://spinx-server.onrender.com/api/:path*",
+        // destination:"http://localhost:5000/api/:path*",
       },
     ];
   },
