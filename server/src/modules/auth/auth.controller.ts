@@ -74,3 +74,16 @@ export const socketTokenHandler = (req: AuthRequest, res: Response) => {
     data: { token },
   });
 };
+
+export async function getPublicProfile(
+  req: AuthRequest,
+  res: Response
+) {
+  const profile = await authService.getPublicProfile(req.params.userId as string);
+
+  return successResponse(
+    res,
+    "Developer profile fetched successfully",
+    profile
+  );
+}
