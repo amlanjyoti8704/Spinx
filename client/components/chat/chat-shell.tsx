@@ -124,7 +124,7 @@ export function ChatShell() {
       return;
     }
 
-    const socketUrl=process.env.NEXT_PUBLIC_SOCKETE_URL??(process.env.NODE_ENV==="development"?"http://localhost:5000":"https://spinx-server.onrender.com");
+    const socketUrl=process.env.NEXT_PUBLIC_SOCKET_URL??(process.env.NODE_ENV==="development"?"http://localhost:5000":"https://spinx-server.onrender.com");
 
     const nextSocket = io(socketUrl, {
       withCredentials: true,
