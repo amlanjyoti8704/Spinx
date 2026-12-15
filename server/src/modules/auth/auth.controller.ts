@@ -56,6 +56,16 @@ export async function updateMyProfile(req: AuthRequest, res: Response) {
   return successResponse(res, "Profile updated successfully", profile);
 }
 
+export async function getSkillsOverview(req: AuthRequest, res: Response) {
+  const overview = await authService.getSkillsOverview(req.userId!);
+
+  return successResponse(
+    res,
+    "Skills overview fetched successfully",
+    overview
+  );
+}
+
 export const socketTokenHandler = (req: AuthRequest, res: Response) => {
   const token = generateSocketToken(req.userId!);
 

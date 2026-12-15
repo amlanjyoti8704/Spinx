@@ -3,6 +3,7 @@ import { AppError } from "../../errors/AppError.js";
 import { SignupInput, LoginInput } from "./auth.validation.js";
 import { hashPassword, comparePassword } from "../../utils/password.js";
 import { generateToken } from "../../utils/jwt.js";
+import { SKILL_ALIASES } from "../../lib/skillAliases.js";
 import mongoose from "mongoose";
 
 export async function signup(data: SignupInput) {
@@ -90,6 +91,105 @@ export async function updateMyProfile(
   ).select("headline bio resumeUrl skills");
 }
 
+export async function getSkillsOverview(userId: string) {
+  const users = await User.aggregate([
+    {
+      $project: {
+        skills: {
+          $setUnion: [
+            { $ifNull: ["$skills", []] },
+            { $ifNull: ["$developerProfile.skills.languages", []] },
+            { $ifNull: ["$developerProfile.skills.frameworks", []] },
+            { $ifNull: ["$developerProfile.skills.databases", []] },
+            { $ifNull: ["$developerProfile.skills.tools", []] },
+          ],
+        },
+      },
+    },
+  ]);
+
+  const normalizeSkill = (skill: string) => {
+    const trimmed = skill.trim();
+    return SKILL_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+  };
+
+  const skillCounts = new Map<string, number>();
+  const commonCounts = new Map<string, number>();
+  const currentSkills = new Set<string>();
+  const displayNames = new Map<string, string>();
+
+  for (const user of users) {
+    const userSkills = new Set<string>(
+      user.skills
+        .filter((skill: unknown): skill is string =>
+          typeof skill === "string"
+        )
+        .map(normalizeSkill)
+        .filter(Boolean)
+        .map((skill: string) => skill.toLowerCase())
+    );
+
+    const isCurrentUser = user._id.toString() === userId;
+
+    if (isCurrentUser) {
+      userSkills.forEach((skill) => currentSkills.add(skill));
+    }
+
+    userSkills.forEach((skill) => {
+      skillCounts.set(skill, (skillCounts.get(skill) ?? 0) + 1);
+
+      if (!displayNames.has(skill)) {
+        displayNames.set(skill, normalizeSkill(
+          user.skills.find(
+            (s: string) => normalizeSkill(s).toLowerCase() === skill
+          ) ?? skill
+        ));
+      }
+
+      // if (!isCurrentUser && currentSkills.has(skill)) {
+      //   commonCounts.set(skill, (commonCounts.get(skill) ?? 0) + 1);
+      // }
+    });
+  }
+
+  // Count common skills after identifying the current user's skills.
+  for (const user of users) {
+    if (user._id.toString() === userId) continue;
+
+    const userSkills = new Set<string>(
+      user.skills
+        .filter((skill: unknown): skill is string =>
+          typeof skill === "string"
+        )
+        .map(normalizeSkill)
+        .filter(Boolean)
+        .map((skill: string) => skill.toLowerCase())
+    );
+
+    userSkills.forEach((skill) => {
+      if (currentSkills.has(skill)) {
+        commonCounts.set(skill, (commonCounts.get(skill) ?? 0) + 1);
+      }
+    });
+  }
+
+  const popularSkills = [...skillCounts.entries()]
+    .map(([skill, count]) => ({
+      skill: displayNames.get(skill) ?? skill,
+      count,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+
+  const commonSkills = [...commonCounts.entries()]
+    .map(([skill, count]) => ({
+      skill: displayNames.get(skill) ?? skill,
+      count,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+
+  return { popularSkills, commonSkills };
 export async function getPublicProfile(userId: string) {
   if (!mongoose.isValidObjectId(userId)) {
     throw new AppError("Invalid user ID", 400);
