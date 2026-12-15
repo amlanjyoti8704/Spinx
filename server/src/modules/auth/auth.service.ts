@@ -3,6 +3,7 @@ import { AppError } from "../../errors/AppError.js";
 import { SignupInput, LoginInput } from "./auth.validation.js";
 import { hashPassword, comparePassword } from "../../utils/password.js";
 import { generateToken } from "../../utils/jwt.js";
+import mongoose from "mongoose";
 
 export async function signup(data: SignupInput) {
   const existing = await User.findOne({
@@ -87,4 +88,36 @@ export async function updateMyProfile(
     { $set: data },
     { returnDocument: "after", runValidators: true }
   ).select("headline bio resumeUrl skills");
+}
+
+export async function getPublicProfile(userId: string) {
+  if (!mongoose.isValidObjectId(userId)) {
+    throw new AppError("Invalid user ID", 400);
+  }
+
+  const user = await User.findById(userId).select(
+    "name avatar headline bio skills developerProfile.skills"
+  );
+
+  if (!user) {
+    throw new AppError("Developer not found", 404);
+  }
+
+  const profile = user.toObject();
+
+  const structuredSkills = profile.developerProfile?.skills ?? {languages: [], frameworks: [], databases: [], tools: []};
+
+  return {
+    name: profile.name,
+    avatar: profile.avatar,
+    headline: profile.headline,
+    bio: profile.bio,
+    skills: {
+      languages: structuredSkills?.languages ?? [],
+      frameworks: structuredSkills?.frameworks ?? [],
+      databases: structuredSkills?.databases ?? [],
+      tools: structuredSkills?.tools ?? [],
+      other: profile.skills ?? [],
+    },
+  };
 }
